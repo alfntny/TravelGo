@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Travel Planner RAG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --border: #2a2e38;
+    --text: #f5f8ff; --muted: #c7cfe0; --accent: #5ee6ff;
+    --font-display: "Lexend", sans-serif;
+    --font-body: "Lexend", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { overflow-x: hidden; }
+  /* Plain block centering (.wrap gets margin:0 auto below) instead of a flex
+     column with justify-content:center -- once the itinerary makes the page
+     much taller than the viewport, centering an *overflowing* flex container
+     is a known source of browser inconsistency, including dragging the
+     horizontal auto-margins off-center. Block layout has no such edge case. */
+  body {
+    margin: 0; font-family: var(--font-body); font-weight: 400;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; padding: 24px 16px;
+    position: relative;
+  }
+  /* Before a plan is run, #result is empty -- center the (short) form in the
+     viewport like before. Once an itinerary/suggestion list fills #result
+     and the page gets much taller than the viewport, drop back to plain
+     block flow (the flex+overflow combination is what caused the earlier
+     off-center bug). */
+  body:has(#result:empty) {
+    display: flex; align-items: center; justify-content: center;
+  }
+  /* Landmark-collage backdrop: fixed full-viewport layer behind everything.
+     Bright/visible version -- inputs carry their own dark background so
+     they stay readable without a dimming overlay or wrapper panel. */
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background: url("assets/background.jpg") center center / cover no-repeat;
+    filter: brightness(0.95);
+    transform: scale(1.03);
+    z-index: -1;
+  }
+  .site-logo {
+    position: fixed; top: 16px; left: 16px;
+    height: 54px; width: auto;
+    z-index: 10;
+    filter: drop-shadow(0 2px 10px rgba(0,0,0,0.6));
+  }
+  /* .wrap is now wide (laptop-width) so the flowchart has real room either
+     side; the form itself stays narrow and centered inside it via
+     .form-wrap, and .card keeps the same narrow centered width so the
+     destination/climate header and suggestion list don't stretch oddly. */
+  .wrap { width: 100%; max-width: 1300px; margin: 0 auto; }
+  .form-wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 1.3rem; margin-bottom: 4px; }
+  p.sub { color: var(--muted); margin-top: 0; font-size: 0.9rem; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  label {
+    display: block; font-size: 0.8rem; letter-spacing: 0.02em;
+    font-family: var(--font-display); font-weight: 600; color: var(--text); margin-bottom: 4px;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.95), 0 1px 3px rgba(0,0,0,0.95);
+  }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; background: #262b36; color: var(--text);
+    border: 1px solid rgba(94,230,255,0.3); border-radius: 8px; padding: 10px 12px; font-size: 0.95rem;
+    font-family: var(--font-body); font-weight: 400;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.55), 0 0 0 3px rgba(94,230,255,0.4);
+  }
+  input::placeholder, textarea::placeholder { color: #8b93a3; }
+  textarea { resize: vertical; }
+  input:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; }
+  .form-grid {
+    display: grid; grid-template-columns: 2fr 1fr; gap: 10px 12px;
+  }
+  .field { margin-bottom: 12px; }
+  .field.full { grid-column: 1 / -1; }
+  .surprise-row {
+    display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.85rem; color: var(--muted);
+    text-shadow: 0 1px 4px rgba(0,0,0,0.9), 0 1px 2px rgba(0,0,0,0.9);
+  }
+  .surprise-row input { width: auto; }
+  .field-error { border-color: #d9534f !important; }
+  .field-error-msg { color: #d9534f; font-size: 0.78rem; margin-top: 4px; }
+
+  .button-row { text-align: center; margin-top: 4px; }
+  button {
+    background: var(--accent); color: #06131a; border: none; border-radius: 6px;
+    padding: 10px 28px; cursor: pointer; font-size: 0.92rem;
+    font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: opacity 0.15s ease, box-shadow 0.2s ease;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.55), 0 0 18px rgba(94,230,255,0.45);
+  }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .spinner {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(6,19,26,0.3); border-top-color: #06131a;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .result { margin-top: 10px; }
+
+  /* Opacity-only: every node/badge/text box in the flowchart is positioned
+     with its own transform:translate(...) (centering on a point, or
+     side-anchoring at a turn). A CSS animation that also touches `transform`
+     overrides the element's own transform for its whole duration (and,
+     with fill:both, forever after) -- so an entrance slide here was
+     silently cancelling every one of those positioning transforms. That
+     was the real cause of the persistent off-center/skewed layout. */
+  @keyframes fadeSlideIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .card {
+    background: #1f232d; border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px; margin: 0 auto 10px auto; max-width: 760px;
+    animation: fadeSlideIn 0.35s ease both;
+  }
+  .card.clickable { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; }
+  .card.clickable:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    border-color: var(--accent);
+  }
+  .card h3 { margin: 0 0 6px 0; font-size: 1.15rem; font-family: var(--font-display); font-weight: 700; }
+  .reason { color: var(--muted); font-size: 0.85rem; margin-bottom: 8px; }
+  .climate { color: #7fb8a3; font-size: 0.82rem; margin-bottom: 8px; }
+  .spots { font-size: 0.82rem; color: var(--muted); }
+  .spot-tag {
+    display: inline-block; background: #262b36; border-radius: 12px;
+    padding: 3px 9px; margin: 2px 4px 2px 0; font-size: 0.78rem;
+  }
+  .warning { color: #caa35b; font-size: 0.8rem; margin-top: 6px; }
+  .sources { margin-top: 10px; font-size: 0.78rem; color: var(--muted); }
+  .intro-line { color: var(--muted); font-size: 0.9rem; margin: -4px 0 14px 0; }
+
+  /* --- Itinerary flowchart v2: organic snake path across the screen.
+     .wrap itself is now laptop-wide (max-width: 1300px above), so this just
+     spans the full width of .wrap directly -- no 100vw/-50vw breakout hack
+     needed. (That hack computed its offset against .wrap's width in `left`
+     but against the viewport width in `margin-left`, which only cancels out
+     to a true center when .wrap happens to be exactly viewport-width -- with
+     a capped .wrap it silently skewed the whole canvas to one side, which is
+     what caused the left/right imbalance.) Desktop/laptop-first; not
+     responsive to narrow screens yet. */
+  .flow-breakout {
+    width: 100%;
+    display: flex; justify-content: center;
+    margin-top: 24px;
+  }
+  .flow-canvas-wrap {
+    width: 100%;
+    padding: 0 20px;
+  }
+  .flow-canvas { position: relative; }
+  .flow-node-v2 {
+    position: absolute;
+    width: 46px; height: 46px; border-radius: 50%;
+    background: #1f232d; border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.35rem;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.55);
+    z-index: 2;
+    animation: fadeSlideIn 0.4s ease both;
+  }
+  .flow-node-v2.type-stay_safe { border-color: #d9534f; }
+  .flow-node-v2.type-go_next { border-color: var(--accent); box-shadow: 0 0 16px rgba(94,230,255,0.55); }
+  .flow-text-v2 {
+    position: absolute;
+    width: 220px;
+    font-size: 0.8rem; line-height: 1.35; text-align: center;
+    background: #1f232d; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 10px;
+    z-index: 2;
+    animation: fadeSlideIn 0.4s ease both;
+  }
+  /* Narrower, side-anchored variant for the first/last node of each day --
+     the row-to-row turn bends the path tightly around those nodes, so their
+     text sits beside the node pointing away from canvas center (outside the
+     bend) instead of above/below (which sat inside the loop and overlapped
+     the curve). */
+  .flow-text-v2.flow-text-turn {
+    width: 170px; text-align: left;
+  }
+  .flow-text-v2.flow-text-turn.side-right { text-align: left; }
+  .flow-text-v2.flow-text-turn.side-left { text-align: right; }
+  .download-row { text-align: center; margin: 16px 0 4px; }
+  .download-btn {
+    background: transparent; color: var(--accent); border: 1px solid var(--accent);
+    border-radius: 6px; padding: 8px 20px; font-size: 0.85rem; cursor: pointer;
+    font-family: var(--font-display); font-weight: 600; letter-spacing: 0.03em;
+    transition: background 0.15s ease;
+  }
+  .download-btn:hover { background: rgba(94,230,255,0.12); }
+  .download-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .flow-day-badge-v2 {
+    position: absolute;
+    font-family: var(--font-display); font-weight: 700; font-size: 1rem;
+    letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.95);
+    z-index: 3;
+    animation: fadeSlideIn 0.4s ease both;
+  }
+</style>
+</head>
+<body>
+<img src="assets/logo.png" alt="TravelGo" class="site-logo" />
+<div class="wrap">
+  <!-- Heading + the .panel wrapper box removed for now, per request --
+       inputs sit directly on the background image. Form itself stays
+       narrow/centered (.form-wrap) even though .wrap is now laptop-wide,
+       so the flowchart below has room to spread out. -->
+  <div class="form-wrap">
+    <div class="form-grid">
+        <div class="field">
+          <label for="place">Place</label>
+          <input type="text" id="place" placeholder="e.g. Kyoto, Lisbon..." />
+          <div class="surprise-row">
+            <input type="checkbox" id="surpriseMe" />
+            <label for="surpriseMe" style="margin:0;">Surprise me — suggest destinations instead</label>
+          </div>
+          <div class="field-error-msg" id="placeError" style="display:none;">Enter a place, or check Surprise me.</div>
+        </div>
+        <div class="field">
+          <label for="days">Days</label>
+          <input type="number" id="days" min="1" max="60" placeholder="e.g. 4" />
+        </div>
+        <div class="field">
+          <label for="budget">Budget</label>
+          <select id="budget">
+            <option value="">Any</option>
+            <option value="cheap">Cheap</option>
+            <option value="mid">Mid-range</option>
+            <option value="posh">Posh</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="month">Month</label>
+          <select id="month">
+            <option value="">Any</option>
+            <option>January</option><option>February</option><option>March</option>
+            <option>April</option><option>May</option><option>June</option>
+            <option>July</option><option>August</option><option>September</option>
+            <option>October</option><option>November</option><option>December</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label for="notes">Anything else? (interests, mobility needs, traveling with kids, etc. — optional)</label>
+          <textarea id="notes" rows="2" placeholder="e.g. interested in food and history, traveling with a toddler"></textarea>
+        </div>
+      </div>
+      <div class="button-row">
+        <button id="planBtn"><span id="planBtnLabel">Plan</span></button>
+      </div>
+  </div>
+
+  <div id="result" class="result"></div>
+</div>
+
+<script>
+const API = "";
+const placeInput = document.getElementById("place");
+const surpriseMeBox = document.getElementById("surpriseMe");
+const daysInput = document.getElementById("days");
+const budgetSelect = document.getElementById("budget");
+const monthSelect = document.getElementById("month");
+const notesInput = document.getElementById("notes");
+const planBtn = document.getElementById("planBtn");
+const planBtnLabel = document.getElementById("planBtnLabel");
+const placeError = document.getElementById("placeError");
+const resultDiv = document.getElementById("result");
+
+surpriseMeBox.addEventListener("change", () => {
+  placeInput.disabled = surpriseMeBox.checked;
+  if (surpriseMeBox.checked) {
+    placeInput.value = "";
+    placeInput.classList.remove("field-error");
+    placeError.style.display = "none";
+  }
+});
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+const EVENT_ICONS = {
+  sleep: "🛌", eat: "🍜", drink: "🍶", see: "👁️", do: "🥾",
+  get_around: "🚌", buy: "🛍️", stay_safe: "⚠️", go_next: "➡️",
+};
+
+function renderSpots(spots) {
+  if (!spots || !spots.length) return "";
+  return '<div class="spots">' + spots.map(s => `<span class="spot-tag">${escapeHtml(s.name)}</span>`).join(" ") + '</div>';
+}
+
+function renderClimate(climate) {
+  if (!climate || !climate.summary) return "";
+  return `<div class="climate">${escapeHtml(climate.summary)}</div>`;
+}
+
+function renderSuggestions(body) {
+  let html = "";
+  if (!body.suggestions || !body.suggestions.length) {
+    html += '<div class="card">No matching destinations found for that. Try naming a specific place.</div>';
+  }
+  (body.suggestions || []).forEach((s, i) => {
+    html += `<div class="card clickable" style="animation-delay:${i * 0.08}s" data-destination="${escapeHtml(s.destination)}">
+      <h3>${escapeHtml(s.destination)}</h3>
+      ${s.reason ? `<div class="reason">${escapeHtml(s.reason)}</div>` : ""}
+      ${renderClimate(s.climate)}
+      ${renderSpots(s.popular_spots)}
+      ${s.spots_warning ? `<div class="warning">${escapeHtml(s.spots_warning)}</div>` : ""}
+    </div>`;
+  });
+  return html;
+}
+
+// Itinerary is structured JSON: {intro, days: [{day, label, events:[{type, text}]}]}.
+//
+// Rendered as an organic snake path across the screen: one row per day,
+// alternating left-to-right / right-to-left ("boustrophedon" layout), node
+// count per row adapting to how many events that day has. A smooth curve
+// (Catmull-Rom spline, converted to cubic beziers) is drawn through every
+// node in chronological order -- the alternating row direction is what
+// produces the zigzag/snake shape, with no special-case turn logic needed.
+// Event detail text sits beside each node (alternating above/below the path
+// by node index, so neighboring nodes' text never competes for the same
+// vertical band) rather than inside the node itself.
+//
+// This needs the container's actual rendered width to lay out positions, so
+// it's built with the DOM/SVG APIs directly after the card markup is already
+// in the page (see runPlan), not as an HTML string template like the other
+// render* functions.
+
+function catmullRomPath(points) {
+  if (points.length < 2) return "";
+  if (points.length === 2) {
+    return `M ${points[0].x},${points[0].y} L ${points[1].x},${points[1].y}`;
+  }
+  let d = `M ${points[0].x},${points[0].y}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] || points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] || p2;
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+  }
+  return d;
+}
+
+function buildFlowSnake(itinerary, canvasEl) {
+  const days = (itinerary && itinerary.days) || [];
+  if (!days.length) {
+    canvasEl.innerHTML = '<p class="intro-line">No itinerary was generated.</p>';
+    return;
+  }
+
+  const containerWidth = canvasEl.clientWidth || 1000;
+  // Text boxes are 220px wide (110px either side of their node), so nodes
+  // need to sit at least that far from the canvas edge or their labels
+  // would poke past it and force a page-wide horizontal scrollbar. Using
+  // the same inset for both sides also means the snake uses the left and
+  // right equally instead of leaning toward one edge. Turn nodes (first/last
+  // of a day) get a narrower, side-anchored box that needs room to extend
+  // further outward still, so the inset is sized for that wider case.
+  const textHalfWidth = 110;
+  const turnTextWidth = 170;
+  const turnGap = 22;
+  const edgePad = 16;
+  const inset = Math.max(70, turnTextWidth + turnGap + edgePad);
+  const rowHeight = 260;
+  const topPad = 90;
+  const usableWidth = Math.max(containerWidth - inset * 2, 100);
+
+  // Flatten to one ordered point per event, computing its (x, y) along the
+  // snake. Row index = day index; even rows go left-to-right, odd rows go
+  // right-to-left, so row N's last point sits near row N+1's first point --
+  // that continuity is what makes the spline flow smoothly around each turn.
+  const points = [];
+  days.forEach((day, rowIndex) => {
+    const events = day.events || [];
+    const n = events.length;
+    const leftToRight = rowIndex % 2 === 0;
+    const y = topPad + rowIndex * rowHeight;
+    events.forEach((ev, j) => {
+      const t = n > 1 ? j / (n - 1) : 0.5;
+      const progress = leftToRight ? t : 1 - t;
+      const x = inset + progress * usableWidth;
+      points.push({
+        x, y, type: ev.type, text: ev.text,
+        isFirstOfDay: j === 0, isLastOfDay: j === n - 1,
+        day: day.day, dayLabel: day.label,
+      });
+    });
+  });
+
+  if (!points.length) {
+    canvasEl.innerHTML = '<p class="intro-line">No itinerary was generated.</p>';
+    return;
+  }
+
+  const totalHeight = topPad + (days.length - 1) * rowHeight + 110;
+  canvasEl.style.height = totalHeight + "px";
+  canvasEl.innerHTML = "";
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("width", containerWidth);
+  svg.setAttribute("height", totalHeight);
+  svg.style.position = "absolute";
+  svg.style.top = "0";
+  svg.style.left = "0";
+  svg.style.pointerEvents = "none";
+
+  const defs = document.createElementNS(svgNS, "defs");
+  const grad = document.createElementNS(svgNS, "linearGradient");
+  grad.setAttribute("id", "flowGradient");
+  grad.setAttribute("x1", "0%"); grad.setAttribute("y1", "0%");
+  grad.setAttribute("x2", "100%"); grad.setAttribute("y2", "100%");
+  const stop1 = document.createElementNS(svgNS, "stop");
+  stop1.setAttribute("offset", "0%"); stop1.setAttribute("stop-color", "#5ee6ff");
+  const stop2 = document.createElementNS(svgNS, "stop");
+  stop2.setAttribute("offset", "100%"); stop2.setAttribute("stop-color", "#8a7dff");
+  grad.appendChild(stop1); grad.appendChild(stop2);
+  defs.appendChild(grad);
+  svg.appendChild(defs);
+
+  const path = document.createElementNS(svgNS, "path");
+  path.setAttribute("d", catmullRomPath(points));
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "url(#flowGradient)");
+  path.setAttribute("stroke-width", "3");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("opacity", "0.85");
+  svg.appendChild(path);
+  canvasEl.appendChild(svg);
+
+  points.forEach((p, i) => {
+    if (p.isFirstOfDay) {
+      const badge = document.createElement("div");
+      badge.className = "flow-day-badge-v2";
+      badge.textContent = `Day ${p.day}`;
+      badge.style.left = p.x + "px";
+      badge.style.top = (p.y - 85) + "px";
+      badge.style.transform = "translate(-50%, 0)";
+      canvasEl.appendChild(badge);
+    }
+
+    const node = document.createElement("div");
+    node.className = `flow-node-v2 type-${p.type}`;
+    node.textContent = EVENT_ICONS[p.type] || "•";
+    node.style.left = p.x + "px";
+    node.style.top = p.y + "px";
+    canvasEl.appendChild(node);
+
+    const textEl = document.createElement("div");
+    textEl.className = "flow-text-v2";
+    textEl.textContent = p.text;
+
+    if (p.isFirstOfDay || p.isLastOfDay) {
+      // Turn node: the path bends tightly around it to reach the next row,
+      // so put the text beside it, pointing away from canvas center --
+      // outside the bend -- rather than above/below where it sat inside
+      // the loop and overlapped the curve.
+      const onLeftHalf = p.x < containerWidth / 2;
+      textEl.classList.add("flow-text-turn", onLeftHalf ? "side-left" : "side-right");
+      textEl.style.top = p.y + "px";
+      if (onLeftHalf) {
+        textEl.style.left = (p.x - turnGap) + "px";
+        textEl.style.transform = "translate(-100%, -50%)";
+      } else {
+        textEl.style.left = (p.x + turnGap) + "px";
+        textEl.style.transform = "translate(0, -50%)";
+      }
+    } else {
+      const textX = Math.min(Math.max(p.x, textHalfWidth), containerWidth - textHalfWidth);
+      textEl.style.left = textX + "px";
+      const above = i % 2 === 0;
+      if (above) {
+        textEl.style.top = (p.y - 36) + "px";
+        textEl.style.transform = "translate(-50%, -100%)";
+      } else {
+        textEl.style.top = (p.y + 36) + "px";
+        textEl.style.transform = "translate(-50%, 0)";
+      }
+    }
+    canvasEl.appendChild(textEl);
+  });
+}
+
+function renderItinerary(body) {
+  // Everything that should end up in the downloaded image lives inside
+  // #itineraryExport (header card + flowchart + sources) -- the download
+  // button itself sits outside it so it isn't captured in its own screenshot.
+  let inner = `<div class="card">
+    <h3>${escapeHtml(body.destination)}</h3>
+    ${renderClimate(body.climate)}
+    ${renderSpots(body.popular_spots)}
+    ${body.spots_warning ? `<div class="warning">${escapeHtml(body.spots_warning)}</div>` : ""}
+    ${body.itinerary && body.itinerary.intro ? `<p class="intro-line">${escapeHtml(body.itinerary.intro)}</p>` : ""}
+  </div>
+  <div class="flow-breakout"><div class="flow-canvas-wrap"><div id="flowCanvas" class="flow-canvas"></div></div></div>`;
+  if (body.sources && body.sources.length) {
+    inner += `<div class="sources">Sources: ${[...new Set(body.sources.map(s => s.destination + " / " + s.section))].join(", ")}</div>`;
+  }
+  return `<div id="itineraryExport">${inner}</div>
+  <div class="download-row"><button id="downloadBtn" type="button">⬇ Download as image</button></div>`;
+}
+
+async function downloadItinerary(destinationName) {
+  const target = document.getElementById("itineraryExport");
+  const btn = document.getElementById("downloadBtn");
+  if (!target || typeof html2canvas === "undefined") {
+    alert("Download isn't available right now -- the image library didn't load (check your internet connection) and try again.");
+    return;
+  }
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Preparing image...";
+
+  // html2canvas clones the DOM into a hidden document to rasterize it, and
+  // that clone never actually runs the fadeSlideIn entrance animation -- so
+  // everything using it (cards, nodes, text boxes, day badges) was getting
+  // captured frozen at the animation's 0%-keyframe opacity (0), i.e. nearly
+  // invisible. Force full opacity and no animation just for the capture,
+  // then put back whatever was there before so the live page is unaffected.
+  const animated = target.querySelectorAll(".card, .flow-node-v2, .flow-text-v2, .flow-day-badge-v2");
+  const prevStyles = [];
+  animated.forEach(el => {
+    prevStyles.push({ el, animation: el.style.animation, opacity: el.style.opacity });
+    el.style.animation = "none";
+    el.style.opacity = "1";
+  });
+
+  try {
+    const canvas = await html2canvas(target, {
+      backgroundColor: "#0f1115",
+      scale: 2,
+      useCORS: true,
+    });
+    const safeName = (destinationName || "itinerary")
+      .toLowerCase().trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "") || "itinerary";
+    const link = document.createElement("a");
+    link.download = `${safeName}-itinerary.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  } catch (e) {
+    alert("Couldn't generate the image: " + e.message);
+  } finally {
+    prevStyles.forEach(({ el, animation, opacity }) => {
+      el.style.animation = animation;
+      el.style.opacity = opacity;
+    });
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+  }
+}
+
+function setLoading(isLoading) {
+  planBtn.disabled = isLoading;
+  planBtnLabel.textContent = isLoading ? "Planning..." : "Plan";
+  const existingSpinner = planBtn.querySelector(".spinner");
+  if (isLoading && !existingSpinner) {
+    const spinner = document.createElement("span");
+    spinner.className = "spinner";
+    planBtn.prepend(spinner);
+  } else if (!isLoading && existingSpinner) {
+    existingSpinner.remove();
+  }
+}
+
+async function runPlan(overridePlace) {
+  const surpriseMe = overridePlace ? false : surpriseMeBox.checked;
+  const place = overridePlace || placeInput.value.trim();
+
+  placeInput.classList.remove("field-error");
+  placeError.style.display = "none";
+
+  if (!surpriseMe && !place) {
+    placeInput.classList.add("field-error");
+    placeError.style.display = "block";
+    return;
+  }
+
+  const payload = {
+    place: surpriseMe ? null : place,
+    surprise_me: surpriseMe,
+    days: daysInput.value ? parseInt(daysInput.value, 10) : null,
+    budget: budgetSelect.value || null,
+    month: monthSelect.value || null,
+    notes: notesInput.value.trim() || null,
+  };
+
+  setLoading(true);
+  resultDiv.innerHTML = '<p class="intro-line">Planning your trip...</p>';
+  try {
+    const res = await fetch(API + "/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || "request failed");
+
+    if (body.mode === "error") {
+      resultDiv.innerHTML = `<div class="card">${escapeHtml(body.message)}</div>`;
+    } else if (body.mode === "suggestions") {
+      resultDiv.innerHTML = renderSuggestions(body);
+      resultDiv.querySelectorAll(".card.clickable").forEach(card => {
+        card.addEventListener("click", () => {
+          const destination = card.getAttribute("data-destination");
+          placeInput.value = destination;
+          surpriseMeBox.checked = false;
+          placeInput.disabled = false;
+          runPlan(destination);
+        });
+      });
+    } else if (body.mode === "itinerary") {
+      resultDiv.innerHTML = renderItinerary(body);
+      // Snake layout needs the canvas's real rendered width, so it's built
+      // after the markup above is actually in the DOM -- rAF ensures layout
+      // has settled first.
+      const canvas = document.getElementById("flowCanvas");
+      if (canvas) {
+        requestAnimationFrame(() => buildFlowSnake(body.itinerary, canvas));
+      }
+      const downloadBtn = document.getElementById("downloadBtn");
+      if (downloadBtn) {
+        downloadBtn.addEventListener("click", () => downloadItinerary(body.destination));
+      }
+    }
+  } catch (e) {
+    resultDiv.innerHTML = `<div class="card">Error: ${escapeHtml(e.message)}</div>`;
+  } finally {
+    setLoading(false);
+  }
+}
+
+planBtn.onclick = () => runPlan();
+</script>
+</body>
+</html>

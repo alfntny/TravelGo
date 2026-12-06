@@ -1,0 +1,142 @@
+{
+  "Lisbon": {
+    "slug": "lisbon",
+    "lat": 38.7223,
+    "lon": -9.1393,
+    "tags_text": "climate: mild Mediterranean-Atlantic -- warm sunny summer Jun-Sep; mild winter Dec-Feb (rarely cold); pleasant most of the year; family-friendly: moderate (hills can be tough with strollers); budget: moderate-high for Western Europe; mobility: challenging (steep hills, cobblestones); best for: history, food, coastal day trips, nightlife",
+    "ingested": true
+  },
+  "Kyoto": {
+    "slug": "kyoto",
+    "lat": 35.0116,
+    "lon": 135.7681,
+    "tags_text": "climate: four distinct seasons -- hot humid summer Jun-Aug; cold winter Dec-Feb (occasional snow); best mild weather in spring Mar-Apr (cherry blossoms) and autumn Oct-Nov (foliage); family-friendly: good (deer park in nearby Nara, gentle walking areas); budget: moderate; mobility: mostly flat city, easy; best for: temples, culture, cherry blossoms/autumn leaves, food",
+    "ingested": true
+  },
+  "Reykjavik": {
+    "slug": "reykjavik",
+    "lat": 64.1466,
+    "lon": -21.9426,
+    "tags_text": "climate: subarctic -- cold and dark Nov-Feb; mild-ish (10-15C) and bright Jun-Aug, but not warm by most standards any time of year; family-friendly: good (geothermal pools, easy walking); budget: high (one of the most expensive cities); mobility: compact and walkable downtown; best for: nature, northern lights, nightlife (adults), short stopovers",
+    "ingested": true
+  },
+  "Marrakesh": {
+    "slug": "marrakesh",
+    "lat": 31.6295,
+    "lon": -7.9811,
+    "tags_text": "climate: hot semi-arid -- pleasant warm and dry Oct-Apr (spring/autumn especially nice); scorching 40C+ summer Jun-Aug, best avoided; family-friendly: moderate (gardens, shows good; souks chaotic/crowded); budget: low-moderate (very affordable outside tourist traps); mobility: medina is uneven cobblestone, not stroller/wheelchair friendly; best for: markets, culture, desert day trips, budget travel",
+    "ingested": true
+  },
+  "Bangkok": {
+    "slug": "bangkok",
+    "lat": 13.7563,
+    "lon": 100.5018,
+    "tags_text": "climate: tropical, hot and humid year-round; coolest/driest and most pleasant Nov-Feb (still warm, ~25-32C); hottest and most brutal Mar-May; monsoon rains Jun-Oct; family-friendly: moderate (temples good, nightlife areas not); budget: low (very cheap street food and transit); mobility: heavy traffic, good Skytrain/MRT coverage in center; best for: temples, street food, nightlife, shopping, day trips",
+    "ingested": true
+  },
+  "Buenos Aires": {
+    "slug": "buenos_aires",
+    "lat": -34.6037,
+    "lon": -58.3816,
+    "tags_text": "climate: Southern Hemisphere -- warm/hot humid summer Dec-Feb; mild pleasant autumn Mar-May and spring Sep-Nov; cool (rarely freezing) winter Jun-Aug; family-friendly: good (parks, zoo, Tigre day trip); budget: moderate (cheaper than US/Europe); mobility: flat, grid-based, easy to walk; best for: tango, food (steak), nightlife, day trips to Uruguay",
+    "ingested": true
+  },
+  "Cape Town": {
+    "slug": "cape_town",
+    "lat": -33.9249,
+    "lon": 18.4241,
+    "tags_text": "climate: Southern Hemisphere Mediterranean -- warm dry summer (best beach weather) Nov-Mar; cool rainy winter Jun-Aug; mild spring/autumn in between; family-friendly: good (penguins, aquarium, botanical gardens); budget: moderate (affordable by Western standards); mobility: hilly in parts, good for driving/Uber, less for walking everywhere; best for: nature, wine, beaches, hiking, wildlife",
+    "ingested": true
+  },
+  "New Orleans": {
+    "slug": "new_orleans",
+    "lat": 29.9511,
+    "lon": -90.0715,
+    "tags_text": "climate: humid subtropical -- hot humid summer Jun-Sep; mild winter Dec-Feb (rarely cold); pleasant spring/fall; family-friendly: moderate (zoo/aquarium good; French Quarter nightlife is adult-oriented); budget: moderate; mobility: French Quarter/CBD walkable, rest of city needs a car; best for: music, food, nightlife, history, swamp/plantation day trips",
+    "ingested": true
+  },
+  "Nepal": {
+    "slug": "nepal",
+    "lat": 28,
+    "lon": 84,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Bengaluru": {
+    "slug": "bengaluru",
+    "lat": 12.97662,
+    "lon": 77.60013,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Kashmir": {
+    "slug": "kashmir",
+    "lat": 34.5,
+    "lon": 76,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Munnar": {
+    "slug": "munnar",
+    "lat": 10.089167,
+    "lon": 77.059722,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Aberdeen": {
+    "slug": "aberdeen",
+    "lat": 57.1526,
+    "lon": -2.11,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Northern Travancore": {
+    "slug": "northern_travancore",
+    "lat": 9.85,
+    "lon": 76.945,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Mumbai": {
+    "slug": "mumbai",
+    "lat": 19.0318,
+    "lon": 72.8487,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Sikkim": {
+    "slug": "sikkim",
+    "lat": 27.317,
+    "lon": 88.46,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Spain": {
+    "slug": "spain",
+    "lat": 40.4,
+    "lon": -3,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Portugal": {
+    "slug": "portugal",
+    "lat": 38.7,
+    "lon": -9.183333,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Kochi": {
+    "slug": "kochi",
+    "lat": 9.94501,
+    "lon": 76.25134,
+    "tags_text": "",
+    "ingested": true
+  },
+  "Sweden": {
+    "slug": "sweden",
+    "lat": 63,
+    "lon": 18,
+    "tags_text": "",
+    "ingested": true
+  }
+}
